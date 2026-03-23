@@ -5,8 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useColorScheme as useNativeWindColorScheme } from 'nativewind';
+import Constants from 'expo-constants';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { IntegrityGate } from '@/components/integrity-gate';
@@ -47,6 +48,20 @@ function RootLayoutInner() {
     // Ensures Tailwind `dark:` variants respond to the app theme
     setColorScheme(colorScheme === 'dark' ? 'dark' : 'light');
   }, [colorScheme, setColorScheme]);
+
+  useEffect(() => {
+    // Initialize Google UMP consent on every app start.
+    // For EEA/UK/CH users this shows the GDPR consent form if required.
+    // Skipped in Expo Go and on web where the native module is unavailable.
+    if (Platform.OS === 'web' || Constants.appOwnership === 'expo') return;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { AdsConsent } = require('react-native-google-mobile-ads');
+      AdsConsent.requestInfoUpdate()
+        .then(() => AdsConsent.loadAndShowConsentFormIfRequired())
+        .catch(() => {}); // Never block app startup on consent errors
+    } catch {}
+  }, []);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
