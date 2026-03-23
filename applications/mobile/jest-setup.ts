@@ -173,12 +173,19 @@ jest.mock('expo-constants', () => ({
 }));
 
 // ---------------------------------------------------------------------------
-// react-native-google-mobile-ads – mock for banner-ad component
+// react-native-google-mobile-ads – mock for banner-ad component and UMP consent
 // ---------------------------------------------------------------------------
 jest.mock('react-native-google-mobile-ads', () => ({
   BannerAd: 'BannerAd',
   BannerAdSize: { ANCHORED_ADAPTIVE_BANNER: 'ANCHORED_ADAPTIVE_BANNER' },
   TestIds: { BANNER: 'ca-app-pub-3940256099942544/6300978111' },
+  AdsConsent: {
+    requestInfoUpdate: jest.fn(() => Promise.resolve()),
+    loadAndShowConsentFormIfRequired: jest.fn(() => Promise.resolve()),
+    showForm: jest.fn(() => Promise.resolve()),
+    getConsentInfo: jest.fn(() => Promise.resolve({ isConsentFormAvailable: false })),
+  },
+  AdsConsentDebugGeography: { DISABLED: 0, EEA: 1, NOT_EEA: 2 },
 }));
 
 // ---------------------------------------------------------------------------

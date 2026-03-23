@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Platform, View } from 'react-native';
 import Constants from 'expo-constants';
+
+import { AdsConsentContext } from '@/contexts/ads-consent-context';
 
 // Detect Expo Go — native ads require a dev client build
 const isExpoGo = Constants.appOwnership === 'expo';
@@ -35,9 +37,10 @@ function getAdUnitId(): string | null {
 }
 
 export function BannerAdView() {
+  const { ready: consentReady, nonPersonalizedOnly } = useContext(AdsConsentContext);
   const [failed, setFailed] = useState(false);
 
-  if (!BannerAd || !BannerAdSize || failed) return null;
+  if (!consentReady || !BannerAd || !BannerAdSize || failed) return null;
 
   const adUnitId = getAdUnitId();
   if (!adUnitId) return null;
@@ -47,6 +50,7 @@ export function BannerAdView() {
       <BannerAd
         unitId={adUnitId}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+        requestOptions={nonPersonalizedOnly ? { requestNonPersonalizedAdsOnly: true } : {}}
         onAdFailedToLoad={() => setFailed(true)}
       />
     </View>
