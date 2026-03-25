@@ -17,6 +17,8 @@ export interface Activity {
   archived: boolean;
   task: boolean;
   archiveTask: boolean;
+  reminderTime: string | null; // "HH:MM" 24h
+  reminderDay: number | null;  // 0–6 for weekly, 1–31 for monthly
 }
 
 export interface TodoItem {
@@ -29,6 +31,8 @@ export interface TodoItem {
   stackedActivityId: string | null;
   stackedActivityTitle: string | null;
   sortOrder: number;
+  reminderTime: string | null;
+  reminderRepeat: boolean;
 }
 
 export interface ActivityHistoryEntry {
@@ -48,6 +52,8 @@ export interface TodoDayConfig {
   activityTask: boolean;
   dayOfWeek: number;
   sortOrder: number;
+  reminderTime: string | null;
+  reminderRepeat: boolean;
 }
 
 export interface TodoDateConfig {
@@ -58,6 +64,7 @@ export interface TodoDateConfig {
   activityTask: boolean;
   scheduledDate: string; // YYYY-MM-DD
   sortOrder: number;
+  reminderTime: string | null;
 }
 
 export interface ActivityCalendar {

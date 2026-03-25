@@ -5,8 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useColorScheme as useNativeWindColorScheme } from 'nativewind';
+import * as Notifications from 'expo-notifications';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { IntegrityGate } from '@/components/integrity-gate';
@@ -14,6 +15,22 @@ import { OnboardingProvider } from '@/onboarding/OnboardingProvider';
 import { useAuthState } from '@/auth/useAuthState';
 // Importing firebaseClient eagerly ensures auth + emulator are initialized at module load
 import '@/auth/firebaseClient';
+import { requestNotificationPermission } from '@/notifications/permissions';
+import { syncAllReminders } from '@/notifications/index';
+import { getReminderSyncData } from '@/api/reminders';
+
+// Show notifications when app is in the foreground
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -21,6 +38,17 @@ export const unstable_settings = {
 
 function AppContent() {
   const { user } = useAuthState();
+
+  useEffect(() => {
+    if (!user || Platform.OS === 'web') return;
+    // Request permission then sync all reminders once authenticated
+    requestNotificationPermission()
+      .then((granted) => {
+        if (!granted) return;
+        return getReminderSyncData().then(syncAllReminders);
+      })
+      .catch(() => {}); // never block app startup on notification errors
+  }, [user]);
 
   const content = (
     <Stack>

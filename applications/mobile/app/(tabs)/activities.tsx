@@ -188,6 +188,8 @@ export default function ActivitiesScreen() {
             period: item.period,
             stackedActivityId: item.stackedActivityId ?? '',
             stackedActivityTitle: item.stackedActivityTitle ?? '',
+            reminderTime: item.reminderTime ?? '',
+            reminderDay: item.reminderDay != null ? String(item.reminderDay) : '',
           },
         });
       }
@@ -251,6 +253,8 @@ export default function ActivitiesScreen() {
                   stackedActivityId: stacked.stackedActivityId ?? '',
                   stackedActivityTitle: stacked.stackedActivityTitle ?? '',
                   showStackPrompt: '1',
+                  reminderTime: stacked.reminderTime ?? '',
+                  reminderDay: stacked.reminderDay != null ? String(stacked.reminderDay) : '',
                 },
               });
             }
@@ -289,6 +293,8 @@ export default function ActivitiesScreen() {
                   stackedActivityId: stacked.stackedActivityId ?? '',
                   stackedActivityTitle: stacked.stackedActivityTitle ?? '',
                   showStackPrompt: '1',
+                  reminderTime: stacked.reminderTime ?? '',
+                  reminderDay: stacked.reminderDay != null ? String(stacked.reminderDay) : '',
                 },
               });
             }
@@ -694,6 +700,8 @@ export default function ActivitiesScreen() {
                         period: item.period,
                         stackedActivityId: item.stackedActivityId ?? '',
                         stackedActivityTitle: item.stackedActivityTitle ?? '',
+                        reminderTime: item.reminderTime ?? '',
+                        reminderDay: item.reminderDay != null ? String(item.reminderDay) : '',
                       },
                     });
                   }}

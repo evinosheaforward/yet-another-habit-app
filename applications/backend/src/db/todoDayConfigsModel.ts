@@ -16,6 +16,8 @@ export async function getDayConfigs(
       'activities.task as activity_task',
       'todo_day_configs.day_of_week',
       'todo_day_configs.sort_order',
+      'todo_day_configs.reminder_time',
+      'todo_day_configs.reminder_repeat',
     ])
     .where({
       'todo_day_configs.user_id': userId,
@@ -23,25 +25,53 @@ export async function getDayConfigs(
     })
     .orderBy('todo_day_configs.sort_order', 'asc');
 
-  return rows.map(
-    (r: {
-      id: string;
-      activity_id: string;
-      activity_title: string;
-      activity_period: string;
-      activity_task: boolean | number;
-      day_of_week: number;
-      sort_order: number;
-    }) => ({
-      id: r.id,
-      activityId: r.activity_id,
-      activityTitle: r.activity_title,
-      activityPeriod: r.activity_period as TodoDayConfig['activityPeriod'],
-      activityTask: !!r.activity_task,
-      dayOfWeek: r.day_of_week,
-      sortOrder: r.sort_order,
-    }),
-  );
+  return rows.map(mapDayConfigRow);
+}
+
+type DayConfigRow = {
+  id: string;
+  activity_id: string;
+  activity_title: string;
+  activity_period: string;
+  activity_task: boolean | number;
+  day_of_week: number;
+  sort_order: number;
+  reminder_time: string | null;
+  reminder_repeat: number;
+};
+
+function mapDayConfigRow(r: DayConfigRow): TodoDayConfig {
+  return {
+    id: r.id,
+    activityId: r.activity_id,
+    activityTitle: r.activity_title,
+    activityPeriod: r.activity_period as TodoDayConfig['activityPeriod'],
+    activityTask: !!r.activity_task,
+    dayOfWeek: r.day_of_week,
+    sortOrder: r.sort_order,
+    reminderTime: r.reminder_time ?? null,
+    reminderRepeat: !!r.reminder_repeat,
+  };
+}
+
+export async function getAllDayConfigs(userId: string): Promise<TodoDayConfig[]> {
+  const rows = await db('todo_day_configs')
+    .join('activities', 'todo_day_configs.activity_id', 'activities.id')
+    .select([
+      'todo_day_configs.id',
+      'todo_day_configs.activity_id',
+      'activities.title as activity_title',
+      'activities.period as activity_period',
+      'activities.task as activity_task',
+      'todo_day_configs.day_of_week',
+      'todo_day_configs.sort_order',
+      'todo_day_configs.reminder_time',
+      'todo_day_configs.reminder_repeat',
+    ])
+    .where({ 'todo_day_configs.user_id': userId })
+    .orderBy(['todo_day_configs.day_of_week', 'todo_day_configs.sort_order']);
+
+  return rows.map(mapDayConfigRow);
 }
 
 export async function addDayConfig(
@@ -81,7 +111,47 @@ export async function addDayConfig(
     activityTask: !!activity.task,
     dayOfWeek,
     sortOrder,
+    reminderTime: null,
+    reminderRepeat: true,
   };
+}
+
+export async function updateTodoDayConfig(
+  configId: string,
+  userId: string,
+  data: { reminderTime?: string | null; reminderRepeat?: boolean },
+): Promise<TodoDayConfig | null> {
+  const existing = await db('todo_day_configs')
+    .where({ id: configId, user_id: userId })
+    .first();
+
+  if (!existing) return null;
+
+  const patch: Record<string, unknown> = {};
+  if (data.reminderTime !== undefined) patch.reminder_time = data.reminderTime;
+  if (data.reminderRepeat !== undefined) patch.reminder_repeat = data.reminderRepeat ? 1 : 0;
+
+  if (Object.keys(patch).length > 0) {
+    await db('todo_day_configs').where({ id: configId, user_id: userId }).update(patch);
+  }
+
+  const row = await db('todo_day_configs')
+    .join('activities', 'todo_day_configs.activity_id', 'activities.id')
+    .select([
+      'todo_day_configs.id',
+      'todo_day_configs.activity_id',
+      'activities.title as activity_title',
+      'activities.period as activity_period',
+      'activities.task as activity_task',
+      'todo_day_configs.day_of_week',
+      'todo_day_configs.sort_order',
+      'todo_day_configs.reminder_time',
+      'todo_day_configs.reminder_repeat',
+    ])
+    .where({ 'todo_day_configs.id': configId })
+    .first();
+
+  return row ? mapDayConfigRow(row) : null;
 }
 
 export async function removeDayConfig(configId: string, userId: string): Promise<boolean> {
