@@ -6,12 +6,14 @@ import {
   removeTodoItem,
   reorderTodoItems,
   populateTodoForToday,
+  updateTodoItemReminder,
 } from "../db/todoItemsModel";
 import {
   getDayConfigs,
   addDayConfig,
   removeDayConfig,
   reorderDayConfigs,
+  updateTodoDayConfig,
 } from "../db/todoDayConfigsModel";
 import {
   getDateConfigs,
@@ -19,6 +21,7 @@ import {
   removeDateConfig,
   reorderDateConfigs,
   getScheduledDates,
+  updateTodoDateConfig,
 } from "../db/todoDateConfigsModel";
 import { checkTodoAchievements } from "../db/achievementsModel";
 import { computePeriodStart } from "../db/activitiesModel";
@@ -106,6 +109,29 @@ router.delete("/todo-items/:id", async (req: Request, res: Response) => {
   return res.json({ success: true, completedAchievements });
 });
 
+router.patch("/todo-items/:id/reminder", async (req: Request, res: Response) => {
+  const authedUid = req.auth?.uid;
+  if (!authedUid) return res.status(401).json({ error: "Not authenticated" });
+
+  const { reminderTime, reminderRepeat } = req.body ?? {};
+
+  if (reminderTime !== null && reminderTime !== undefined) {
+    if (typeof reminderTime !== "string" || !/^\d{2}:\d{2}$/.test(reminderTime)) {
+      return res.status(400).json({ error: "reminderTime must be HH:MM or null" });
+    }
+  }
+
+  const item = await updateTodoItemReminder(
+    req.params.id,
+    authedUid,
+    reminderTime ?? null,
+    !!reminderRepeat,
+  );
+
+  if (!item) return res.status(404).json({ error: "Todo item not found" });
+  return res.json({ todoItem: item });
+});
+
 // --- Day config routes ---
 
 router.get("/todo-day-configs", async (req: Request, res: Response) => {
@@ -140,6 +166,27 @@ router.post("/todo-day-configs", async (req: Request, res: Response) => {
     const message = err instanceof Error ? err.message : "Failed to add day config";
     return res.status(400).json({ error: message });
   }
+});
+
+router.patch("/todo-day-configs/:id", async (req: Request, res: Response) => {
+  const authedUid = req.auth?.uid;
+  if (!authedUid) return res.status(401).json({ error: "Not authenticated" });
+
+  const { reminderTime, reminderRepeat } = req.body ?? {};
+
+  if (reminderTime !== null && reminderTime !== undefined) {
+    if (typeof reminderTime !== "string" || !/^\d{2}:\d{2}$/.test(reminderTime)) {
+      return res.status(400).json({ error: "reminderTime must be HH:MM or null" });
+    }
+  }
+
+  const config = await updateTodoDayConfig(req.params.id, authedUid, {
+    reminderTime: reminderTime ?? null,
+    reminderRepeat: reminderRepeat === undefined ? undefined : !!reminderRepeat,
+  });
+
+  if (!config) return res.status(404).json({ error: "Day config not found" });
+  return res.json({ config });
 });
 
 router.delete("/todo-day-configs/:id", async (req: Request, res: Response) => {
@@ -244,6 +291,26 @@ router.put("/todo-date-configs/reorder", async (req: Request, res: Response) => 
     const message = err instanceof Error ? err.message : "Failed to reorder";
     return res.status(400).json({ error: message });
   }
+});
+
+router.patch("/todo-date-configs/:id", async (req: Request, res: Response) => {
+  const authedUid = req.auth?.uid;
+  if (!authedUid) return res.status(401).json({ error: "Not authenticated" });
+
+  const { reminderTime } = req.body ?? {};
+
+  if (reminderTime !== null && reminderTime !== undefined) {
+    if (typeof reminderTime !== "string" || !/^\d{2}:\d{2}$/.test(reminderTime)) {
+      return res.status(400).json({ error: "reminderTime must be HH:MM or null" });
+    }
+  }
+
+  const config = await updateTodoDateConfig(req.params.id, authedUid, {
+    reminderTime: reminderTime ?? null,
+  });
+
+  if (!config) return res.status(404).json({ error: "Date config not found" });
+  return res.json({ config });
 });
 
 router.delete("/todo-date-configs/:id", async (req: Request, res: Response) => {

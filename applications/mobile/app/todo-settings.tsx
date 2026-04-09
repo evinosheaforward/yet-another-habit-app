@@ -22,10 +22,13 @@ import {
   reorderDateConfigs,
   getScheduledDates,
 } from '@/api/todoDateConfigs';
+import { updateDayConfigReminder, updateDateConfigReminder } from '@/api/reminders';
 
 import { ActivityPickerModal } from '@/components/activity-picker-modal';
+import { ReminderPickerModal } from '@/components/reminder-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { scheduleDayConfigReminder, scheduleDateConfigReminder, cancelReminder } from '@/notifications/index';
 
 import type {
   Activity,
@@ -147,6 +150,10 @@ export default function TodoSettingsScreen() {
       setActiveTab('calendar');
     }
   }, [activeStepId]);
+
+  // --- Reminder picker state ---
+  const [dayReminderTarget, setDayReminderTarget] = useState<TodoDayConfig | null>(null);
+  const [dateReminderTarget, setDateReminderTarget] = useState<TodoDateConfig | null>(null);
 
   // --- Weekly tab state ---
   const [selectedDay, setSelectedDay] = useState(() => new Date().getDay());
@@ -379,6 +386,32 @@ export default function TodoSettingsScreen() {
     }
   }
 
+  // --- Reminder handlers ---
+  async function handleSaveDayReminder(
+    time: string | null,
+    repeat?: boolean,
+  ) {
+    if (!dayReminderTarget) return;
+    const updated = await updateDayConfigReminder(dayReminderTarget.id, time, repeat);
+    setDayConfigs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    if (time) {
+      await scheduleDayConfigReminder(updated);
+    } else {
+      await cancelReminder(`day-config:${dayReminderTarget.id}`);
+    }
+  }
+
+  async function handleSaveDateReminder(time: string | null) {
+    if (!dateReminderTarget) return;
+    const updated = await updateDateConfigReminder(dateReminderTarget.id, time);
+    setDateConfigs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    if (time) {
+      await scheduleDateConfigReminder(updated);
+    } else {
+      await cancelReminder(`date-config:${dateReminderTarget.id}`);
+    }
+  }
+
   // --- Calendar grid ---
   function renderCalendarGrid() {
     const monthIndex = calMonth - 1;
@@ -539,16 +572,40 @@ export default function TodoSettingsScreen() {
               </View>
             )}
           </View>
-          <Pressable
-            onPress={() => handleRemoveDay(item.id)}
-            className="items-center justify-center rounded-full bg-black/10 px-2.5 py-1.5 dark:bg-white/10"
-            accessibilityRole="button"
-            accessibilityLabel="Remove"
-          >
-            <ThemedText className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
-              {'\u2715'}
-            </ThemedText>
-          </Pressable>
+          <View className="flex-row items-center gap-1">
+            <Pressable
+              onPress={() => setDayReminderTarget(item)}
+              className={[
+                'items-center justify-center rounded-full px-2.5 py-1.5',
+                item.reminderTime
+                  ? 'bg-indigo-500/20 dark:bg-indigo-400/20'
+                  : 'bg-black/10 dark:bg-white/10',
+              ].join(' ')}
+              accessibilityRole="button"
+              accessibilityLabel="Set reminder"
+            >
+              <ThemedText
+                className={[
+                  'text-[13px]',
+                  item.reminderTime
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-neutral-600 dark:text-neutral-300',
+                ].join(' ')}
+              >
+                {'\uD83D\uDD14'}
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={() => handleRemoveDay(item.id)}
+              className="items-center justify-center rounded-full bg-black/10 px-2.5 py-1.5 dark:bg-white/10"
+              accessibilityRole="button"
+              accessibilityLabel="Remove"
+            >
+              <ThemedText className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
+                {'\u2715'}
+              </ThemedText>
+            </Pressable>
+          </View>
         </Pressable>
       </ScaleDecorator>
     );
@@ -603,16 +660,40 @@ export default function TodoSettingsScreen() {
               </View>
             )}
           </View>
-          <Pressable
-            onPress={() => handleRemoveDate(item.id)}
-            className="items-center justify-center rounded-full bg-black/10 px-2.5 py-1.5 dark:bg-white/10"
-            accessibilityRole="button"
-            accessibilityLabel="Remove"
-          >
-            <ThemedText className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
-              {'\u2715'}
-            </ThemedText>
-          </Pressable>
+          <View className="flex-row items-center gap-1">
+            <Pressable
+              onPress={() => setDateReminderTarget(item)}
+              className={[
+                'items-center justify-center rounded-full px-2.5 py-1.5',
+                item.reminderTime
+                  ? 'bg-indigo-500/20 dark:bg-indigo-400/20'
+                  : 'bg-black/10 dark:bg-white/10',
+              ].join(' ')}
+              accessibilityRole="button"
+              accessibilityLabel="Set reminder"
+            >
+              <ThemedText
+                className={[
+                  'text-[13px]',
+                  item.reminderTime
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-neutral-600 dark:text-neutral-300',
+                ].join(' ')}
+              >
+                {'\uD83D\uDD14'}
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={() => handleRemoveDate(item.id)}
+              className="items-center justify-center rounded-full bg-black/10 px-2.5 py-1.5 dark:bg-white/10"
+              accessibilityRole="button"
+              accessibilityLabel="Remove"
+            >
+              <ThemedText className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
+                {'\u2715'}
+              </ThemedText>
+            </Pressable>
+          </View>
         </Pressable>
       </ScaleDecorator>
     );
@@ -797,6 +878,22 @@ export default function TodoSettingsScreen() {
         activities={allActivities}
         onAdd={handlePickerAdd}
         onCreateTask={handleCreateTask}
+      />
+
+      <ReminderPickerModal
+        visible={dayReminderTarget != null}
+        onClose={() => setDayReminderTarget(null)}
+        onSave={handleSaveDayReminder}
+        reminderTime={dayReminderTarget?.reminderTime ?? null}
+        showRepeat
+        initialRepeat={dayReminderTarget?.reminderRepeat ?? true}
+      />
+
+      <ReminderPickerModal
+        visible={dateReminderTarget != null}
+        onClose={() => setDateReminderTarget(null)}
+        onSave={handleSaveDateReminder}
+        reminderTime={dateReminderTarget?.reminderTime ?? null}
       />
     </ThemedView>
   );

@@ -85,6 +85,8 @@ export async function updateActivity(
     goalCount?: number;
     stackedActivityId?: string | null;
     archived?: boolean;
+    reminderTime?: string | null;
+    reminderDay?: number | null;
   },
 ): Promise<Activity> {
   const { token } = await getAuthedContext();

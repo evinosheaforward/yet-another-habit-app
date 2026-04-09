@@ -21,13 +21,16 @@ import {
   removeTodoItem,
   reorderTodoItems,
   populateTodoItems,
+  updateTodoItemReminder,
 } from '@/api/todoItems';
 
 import { ActivityPickerModal } from '@/components/activity-picker-modal';
 import { CelebrationModal } from '@/components/celebration-modal';
+import { ReminderPickerModal } from '@/components/reminder-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useCelebration } from '@/hooks/use-celebration';
+import { scheduleTodoItemReminder, cancelReminder } from '@/notifications/index';
 
 import { Activity, ActivityPeriod, CompletedAchievement, TodoItem } from '@yet-another-habit-app/shared-types';
 import { useOnboardingTarget } from '@/onboarding/useOnboardingTarget';
@@ -68,6 +71,9 @@ export default function TodoScreen() {
     activityId: string;
     activityTitle: string;
   } | null>(null);
+
+  // Reminder picker state
+  const [reminderTarget, setReminderTarget] = useState<TodoItem | null>(null);
 
   // "Added!" toast
   const [addedToast, setAddedToast] = useState(false);
@@ -129,6 +135,7 @@ export default function TodoScreen() {
 
   async function handleRemove(todoItemId: string) {
     setItems((prev) => prev.filter((i) => i.id !== todoItemId));
+    cancelReminder(`todo-item:${todoItemId}`).catch(() => {});
     try {
       await removeTodoItem(todoItemId);
     } catch {
@@ -234,6 +241,20 @@ export default function TodoScreen() {
     reorderTodoItems(orderedIds).catch(() => refresh());
   }
 
+  async function handleSaveTodoReminder(
+    time: string | null,
+    repeat?: boolean,
+  ) {
+    if (!reminderTarget) return;
+    const updated = await updateTodoItemReminder(reminderTarget.id, time, repeat ?? false);
+    setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+    if (time) {
+      await scheduleTodoItemReminder(updated);
+    } else {
+      await cancelReminder(`todo-item:${reminderTarget.id}`);
+    }
+  }
+
   function renderItem({ item, drag, isActive }: RenderItemParams<TodoItem>) {
     return (
       <ScaleDecorator>
@@ -289,6 +310,28 @@ export default function TodoScreen() {
 
           {/* Actions */}
           <View className="flex-row items-center gap-1">
+            <Pressable
+              onPress={() => setReminderTarget(item)}
+              className={[
+                'items-center justify-center rounded-full px-2.5 py-1.5',
+                item.reminderTime
+                  ? 'bg-indigo-500/20 dark:bg-indigo-400/20'
+                  : 'bg-black/10 dark:bg-white/10',
+              ].join(' ')}
+              accessibilityRole="button"
+              accessibilityLabel="Set reminder"
+            >
+              <ThemedText
+                className={[
+                  'text-[13px]',
+                  item.reminderTime
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-neutral-600 dark:text-neutral-300',
+                ].join(' ')}
+              >
+                {'\uD83D\uDD14'}
+              </ThemedText>
+            </Pressable>
             <Pressable
               onPress={() => handleComplete(item)}
               className="items-center justify-center rounded-full bg-emerald-600 px-2.5 py-1.5 dark:bg-emerald-500"
@@ -454,6 +497,15 @@ export default function TodoScreen() {
       ) : null}
 
       <CelebrationModal achievement={celebrationAchievement} onDismiss={dismissCelebration} />
+
+      <ReminderPickerModal
+        visible={reminderTarget != null}
+        onClose={() => setReminderTarget(null)}
+        onSave={handleSaveTodoReminder}
+        reminderTime={reminderTarget?.reminderTime ?? null}
+        showRepeat
+        initialRepeat={reminderTarget?.reminderRepeat ?? false}
+      />
     </ThemedView>
   );
 }

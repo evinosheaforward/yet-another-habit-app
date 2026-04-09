@@ -34,6 +34,20 @@ export async function reorderTodoItems(orderedIds: string[]): Promise<void> {
   });
 }
 
+export async function updateTodoItemReminder(
+  todoItemId: string,
+  reminderTime: string | null,
+  reminderRepeat: boolean,
+): Promise<TodoItem> {
+  const { token } = await getAuthedContext();
+  const json = await apiFetch<{ todoItem: TodoItem }>(
+    'PATCH',
+    `/todo-items/${todoItemId}/reminder`,
+    { token, body: { reminderTime, reminderRepeat } },
+  );
+  return json.todoItem;
+}
+
 export async function populateTodoItems(): Promise<TodoItem[]> {
   const { token } = await getAuthedContext();
   const json = await apiFetch<{ todoItems: TodoItem[] }>('POST', '/todo-items/populate', {

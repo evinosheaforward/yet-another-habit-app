@@ -14,6 +14,9 @@ import {
   wouldCreateCycle,
 } from '../db/activitiesModel';
 import { getUserConfig, upsertUserConfig } from '../db/userConfigsModel';
+import { getAllDayConfigs } from '../db/todoDayConfigsModel';
+import { getAllDateConfigs } from '../db/todoDateConfigsModel';
+import { getTodoItemsForUser } from '../db/todoItemsModel';
 import { checkHabitAchievements } from '../db/achievementsModel';
 import { deleteFirebaseUser } from '../auth/firebase';
 import { db } from '../db/knex.js';
@@ -96,7 +99,7 @@ router.put('/activities/:activityId', async (req: Request, res: Response) => {
   if (!authedUid) return res.status(401).json({ error: 'Not authenticated' });
 
   const { activityId } = req.params;
-  const { title, description, goalCount, stackedActivityId, archived } = req.body ?? {};
+  const { title, description, goalCount, stackedActivityId, archived, reminderTime, reminderDay } = req.body ?? {};
 
   if (title !== undefined && (typeof title !== 'string' || title.trim().length === 0)) {
     return res.status(400).json({ error: 'title must be a non-empty string' });
@@ -126,18 +129,34 @@ router.put('/activities/:activityId', async (req: Request, res: Response) => {
     }
   }
 
+  if (reminderTime !== undefined && reminderTime !== null) {
+    if (typeof reminderTime !== 'string' || !/^\d{2}:\d{2}$/.test(reminderTime)) {
+      return res.status(400).json({ error: 'reminderTime must be HH:MM' });
+    }
+  }
+  if (reminderDay !== undefined && reminderDay !== null) {
+    const d = Number(reminderDay);
+    if (!Number.isInteger(d) || d < 0 || d > 31) {
+      return res.status(400).json({ error: 'reminderDay must be 0-31' });
+    }
+  }
+
   const updates: {
     title?: string;
     description?: string;
     goalCount?: number;
     stackedActivityId?: string | null;
     archived?: boolean;
+    reminderTime?: string | null;
+    reminderDay?: number | null;
   } = {};
   if (title !== undefined) updates.title = title.trim();
   if (description !== undefined) updates.description = description;
   if (goalCount !== undefined) updates.goalCount = Math.floor(Number(goalCount));
   if (stackedActivityId !== undefined) updates.stackedActivityId = stackedActivityId;
   if (typeof archived === 'boolean') updates.archived = archived;
+  if (reminderTime !== undefined) updates.reminderTime = reminderTime;
+  if (reminderDay !== undefined) updates.reminderDay = reminderDay === null ? null : Number(reminderDay);
 
   if (Object.keys(updates).length === 0) {
     return res.status(400).json({ error: 'At least one field must be provided' });
@@ -262,6 +281,30 @@ router.delete('/account', async (req: Request, res: Response) => {
   } catch {
     return res.status(500).json({ error: 'Failed to delete account' });
   }
+});
+
+// Returns all reminder-bearing data in one call for on-device sync on app start
+router.get('/reminders/sync', async (req: Request, res: Response) => {
+  const authedUid = req.auth?.uid;
+  if (!authedUid) return res.status(401).json({ error: 'Not authenticated' });
+
+  const [daily, weekly, monthly, dayConfigs, dateConfigs, todoItems] = await Promise.all([
+    getActivitiesForUser(authedUid, 'daily' as ActivityPeriod),
+    getActivitiesForUser(authedUid, 'weekly' as ActivityPeriod),
+    getActivitiesForUser(authedUid, 'monthly' as ActivityPeriod),
+    getAllDayConfigs(authedUid),
+    getAllDateConfigs(authedUid),
+    getTodoItemsForUser(authedUid),
+  ]);
+
+  const activities = [...daily, ...weekly, ...monthly].filter((a) => a.reminderTime);
+
+  return res.json({
+    activities,
+    dayConfigs: dayConfigs.filter((c) => c.reminderTime),
+    dateConfigs: dateConfigs.filter((c) => c.reminderTime),
+    todoItems: todoItems.filter((t) => t.reminderTime),
+  });
 });
 
 router.get('/user-config', async (req: Request, res: Response) => {

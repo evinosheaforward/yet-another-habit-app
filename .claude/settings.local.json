@@ -48,7 +48,8 @@
       "Bash(npm view:*)",
       "Bash(findstr:*)",
       "Bash(npm audit:*)",
-      "Bash(npm explain:*)"
+      "Bash(npm explain:*)",
+      "Bash(npm:*)"
     ]
   },
   "enableAllProjectMcpServers": true,

@@ -69,6 +69,8 @@ export async function getActivitiesForUser(
       "activities.archived",
       "activities.task",
       "activities.archive_task",
+      "activities.reminder_time",
+      "activities.reminder_day",
       db.raw("COALESCE(activities_history.count, 0) as count"),
     ])
     .where({ "activities.user_id": userId, "activities.period": period, "activities.archived": archived })
@@ -87,6 +89,8 @@ export async function getActivitiesForUser(
       archived: boolean | number;
       task: boolean | number;
       archive_task: boolean | number;
+      reminder_time: string | null;
+      reminder_day: number | null;
     }) => {
       const goalCount = Number(r.goal_count);
       const count = Number(r.count);
@@ -104,6 +108,8 @@ export async function getActivitiesForUser(
         archived: !!r.archived,
         task: !!r.task,
         archiveTask: !!r.archive_task,
+        reminderTime: r.reminder_time ?? null,
+        reminderDay: r.reminder_day ?? null,
       };
     }
   );
@@ -168,6 +174,8 @@ export async function createActivityForUser(
     archived: false,
     task: !!row.task,
     archiveTask: !!row.archive_task,
+    reminderTime: null,
+    reminderDay: null,
   };
 }
 
@@ -320,7 +328,7 @@ export async function getActivityHistory(
 export async function updateActivityForUser(
   activityId: string,
   userId: string,
-  updates: { title?: string; description?: string; goalCount?: number; stackedActivityId?: string | null; archived?: boolean }
+  updates: { title?: string; description?: string; goalCount?: number; stackedActivityId?: string | null; archived?: boolean; reminderTime?: string | null; reminderDay?: number | null }
 ): Promise<Activity | null> {
   const existing = await db("activities")
     .where({ id: activityId, user_id: userId })
@@ -334,6 +342,8 @@ export async function updateActivityForUser(
   if (updates.goalCount !== undefined) patch.goal_count = updates.goalCount;
   if (updates.stackedActivityId !== undefined) patch.stacked_activity_id = updates.stackedActivityId;
   if (updates.archived !== undefined) patch.archived = updates.archived;
+  if (updates.reminderTime !== undefined) patch.reminder_time = updates.reminderTime;
+  if (updates.reminderDay !== undefined) patch.reminder_day = updates.reminderDay;
 
   if (Object.keys(patch).length > 0) {
     await db("activities").where({ id: activityId, user_id: userId }).update(patch);
@@ -374,6 +384,8 @@ export async function updateActivityForUser(
       "activities.archived",
       "activities.task",
       "activities.archive_task",
+      "activities.reminder_time",
+      "activities.reminder_day",
       db.raw("COALESCE(activities_history.count, 0) as count"),
     ])
     .where({ "activities.id": activityId })
@@ -399,6 +411,8 @@ export async function updateActivityForUser(
     archived: !!row.archived,
     task: !!row.task,
     archiveTask: !!row.archive_task,
+    reminderTime: row.reminder_time ?? null,
+    reminderDay: row.reminder_day ?? null,
   };
 }
 

@@ -16,6 +16,7 @@ export async function getDateConfigs(
       'activities.task as activity_task',
       'todo_date_configs.scheduled_date',
       'todo_date_configs.sort_order',
+      'todo_date_configs.reminder_time',
     ])
     .where({
       'todo_date_configs.user_id': userId,
@@ -23,25 +24,52 @@ export async function getDateConfigs(
     })
     .orderBy('todo_date_configs.sort_order', 'asc');
 
-  return rows.map(
-    (r: {
-      id: string;
-      activity_id: string;
-      activity_title: string;
-      activity_period: string;
-      activity_task: boolean | number;
-      scheduled_date: string;
-      sort_order: number;
-    }) => ({
-      id: r.id,
-      activityId: r.activity_id,
-      activityTitle: r.activity_title,
-      activityPeriod: r.activity_period as TodoDateConfig['activityPeriod'],
-      activityTask: !!r.activity_task,
-      scheduledDate: r.scheduled_date,
-      sortOrder: r.sort_order,
-    }),
-  );
+  return rows.map(mapDateConfigRow);
+}
+
+type DateConfigRow = {
+  id: string;
+  activity_id: string;
+  activity_title: string;
+  activity_period: string;
+  activity_task: boolean | number;
+  scheduled_date: string;
+  sort_order: number;
+  reminder_time: string | null;
+};
+
+function mapDateConfigRow(r: DateConfigRow): TodoDateConfig {
+  return {
+    id: r.id,
+    activityId: r.activity_id,
+    activityTitle: r.activity_title,
+    activityPeriod: r.activity_period as TodoDateConfig['activityPeriod'],
+    activityTask: !!r.activity_task,
+    scheduledDate: r.scheduled_date,
+    sortOrder: r.sort_order,
+    reminderTime: r.reminder_time ?? null,
+  };
+}
+
+export async function getAllDateConfigs(userId: string): Promise<TodoDateConfig[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = await db('todo_date_configs')
+    .join('activities', 'todo_date_configs.activity_id', 'activities.id')
+    .select([
+      'todo_date_configs.id',
+      'todo_date_configs.activity_id',
+      'activities.title as activity_title',
+      'activities.period as activity_period',
+      'activities.task as activity_task',
+      'todo_date_configs.scheduled_date',
+      'todo_date_configs.sort_order',
+      'todo_date_configs.reminder_time',
+    ])
+    .where({ 'todo_date_configs.user_id': userId })
+    .andWhere('todo_date_configs.scheduled_date', '>=', today)
+    .orderBy('todo_date_configs.scheduled_date', 'asc');
+
+  return rows.map(mapDateConfigRow);
 }
 
 export async function addDateConfig(
@@ -81,7 +109,43 @@ export async function addDateConfig(
     activityTask: !!activity.task,
     scheduledDate: date,
     sortOrder,
+    reminderTime: null,
   };
+}
+
+export async function updateTodoDateConfig(
+  configId: string,
+  userId: string,
+  data: { reminderTime?: string | null },
+): Promise<TodoDateConfig | null> {
+  const existing = await db('todo_date_configs')
+    .where({ id: configId, user_id: userId })
+    .first();
+
+  if (!existing) return null;
+
+  if (data.reminderTime !== undefined) {
+    await db('todo_date_configs')
+      .where({ id: configId, user_id: userId })
+      .update({ reminder_time: data.reminderTime });
+  }
+
+  const row = await db('todo_date_configs')
+    .join('activities', 'todo_date_configs.activity_id', 'activities.id')
+    .select([
+      'todo_date_configs.id',
+      'todo_date_configs.activity_id',
+      'activities.title as activity_title',
+      'activities.period as activity_period',
+      'activities.task as activity_task',
+      'todo_date_configs.scheduled_date',
+      'todo_date_configs.sort_order',
+      'todo_date_configs.reminder_time',
+    ])
+    .where({ 'todo_date_configs.id': configId })
+    .first();
+
+  return row ? mapDateConfigRow(row) : null;
 }
 
 export async function removeDateConfig(configId: string, userId: string): Promise<boolean> {

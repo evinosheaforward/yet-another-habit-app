@@ -37,6 +37,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     [
+      'expo-notifications',
+      {
+        androidPermissions: ['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM'],
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         image: './assets/images/favicon.png',

@@ -28,11 +28,13 @@ import {
 import { ActivityCountControls } from '@/components/activity-count-controls';
 import { ActivityHistoryChart } from '@/components/activity-history-chart';
 import { CelebrationModal } from '@/components/celebration-modal';
+import { ReminderPickerModal } from '@/components/reminder-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useCelebration } from '@/hooks/use-celebration';
 import { useOnboarding } from '@/onboarding/OnboardingProvider';
 import { useOnboardingTarget } from '@/onboarding/useOnboardingTarget';
+import { scheduleActivityReminder } from '@/notifications/index';
 
 export default function ActivityDetailScreen() {
   const router = useRouter();
@@ -48,6 +50,8 @@ export default function ActivityDetailScreen() {
     stackedActivityTitle: string;
     showStackPrompt: string;
     archived: string;
+    reminderTime: string;
+    reminderDay: string;
   }>();
 
   const { current: celebrationAchievement, celebrate, dismiss: dismissCelebration } = useCelebration();
@@ -107,6 +111,13 @@ export default function ActivityDetailScreen() {
   const [deleting, setDeleting] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const isArchived = params.archived === 'true';
+
+  // Reminder state
+  const [reminderTime, setReminderTime] = useState<string | null>(params.reminderTime || null);
+  const [reminderDay, setReminderDay] = useState<number | null>(
+    params.reminderDay ? Number(params.reminderDay) : null,
+  );
+  const [reminderPickerOpen, setReminderPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -243,6 +254,17 @@ export default function ActivityDetailScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSaveReminder(
+    time: string | null,
+    _repeat?: boolean,
+    day?: number | null,
+  ) {
+    const updated = await updateActivity(activityId, { reminderTime: time, reminderDay: day ?? null });
+    setReminderTime(updated.reminderTime);
+    setReminderDay(updated.reminderDay);
+    await scheduleActivityReminder(updated);
   }
 
   function handleDelete() {
@@ -447,6 +469,33 @@ export default function ActivityDetailScreen() {
             </ThemedText>
           </Pressable>
 
+          {/* Reminder */}
+          <ThemedText className="mb-1 mt-4 text-[13px] font-semibold uppercase tracking-wide opacity-50 text-neutral-700 dark:text-neutral-300">
+            Reminder
+          </ThemedText>
+          <Pressable
+            onPress={() => setReminderPickerOpen(true)}
+            className="rounded-[12px] border border-black/10 bg-black/5 px-3 py-2.5 dark:border-white/10 dark:bg-white/10"
+          >
+            <ThemedText
+              className={[
+                'text-[15px]',
+                reminderTime
+                  ? 'text-indigo-600 dark:text-indigo-400'
+                  : 'text-neutral-500 dark:text-neutral-400',
+              ].join(' ')}
+            >
+              {reminderTime
+                ? reminderTime +
+                  (params.period === 'weekly' && reminderDay != null
+                    ? ` on ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][reminderDay]}`
+                    : params.period === 'monthly' && reminderDay != null
+                      ? ` on day ${reminderDay}`
+                      : '')
+                : 'No reminder'}
+            </ThemedText>
+          </Pressable>
+
           {showStackPicker ? (
             <View className="mt-1">
               <Pressable
@@ -564,6 +613,21 @@ export default function ActivityDetailScreen() {
       </KeyboardAvoidingView>
 
       <CelebrationModal achievement={celebrationAchievement} onDismiss={dismissCelebration} />
+
+      <ReminderPickerModal
+        visible={reminderPickerOpen}
+        onClose={() => setReminderPickerOpen(false)}
+        onSave={handleSaveReminder}
+        reminderTime={reminderTime}
+        showDay={
+          params.period === 'weekly'
+            ? 'weekday'
+            : params.period === 'monthly'
+              ? 'monthday'
+              : undefined
+        }
+        initialDay={reminderDay}
+      />
     </ThemedView>
   );
 }
