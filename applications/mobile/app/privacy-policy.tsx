@@ -1,9 +1,37 @@
-import { ScrollView } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, TouchableOpacity } from 'react-native';
+import Constants from 'expo-constants';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 
+const isNative = Platform.OS !== 'web' && Constants.appOwnership !== 'expo';
+
 export default function PrivacyPolicyScreen() {
+  const [consentFormAvailable, setConsentFormAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!isNative) return;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { AdsConsent } = require('react-native-google-mobile-ads');
+      AdsConsent.getConsentInfo()
+        .then(({ isConsentFormAvailable }: { isConsentFormAvailable: boolean }) => {
+          setConsentFormAvailable(isConsentFormAvailable);
+        })
+        .catch(() => {});
+    } catch {}
+  }, []);
+
+  async function handleManageConsent() {
+    if (!isNative) return;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { AdsConsent } = require('react-native-google-mobile-ads');
+      await AdsConsent.showForm();
+    } catch {}
+  }
+
   return (
     <ThemedView className="flex-1">
       <ScrollView contentContainerClassName="p-5 pb-10">
@@ -53,6 +81,25 @@ export default function PrivacyPolicyScreen() {
           account and all associated data, use the &ldquo;Delete Account&rdquo; button on the home
           screen.
         </ThemedText>
+
+        {isNative && consentFormAvailable && (
+          <>
+            <ThemedText type="subtitle" className="mb-1 mt-5 text-neutral-900 dark:text-white">
+              Ad Preferences
+            </ThemedText>
+            <ThemedText className="leading-5 text-neutral-700 dark:text-neutral-300">
+              You can review or withdraw your ad personalisation consent at any time.
+            </ThemedText>
+            <TouchableOpacity
+              onPress={handleManageConsent}
+              className="mt-3 self-start rounded-lg bg-neutral-200 px-4 py-2 dark:bg-neutral-700"
+            >
+              <ThemedText className="font-medium text-neutral-900 dark:text-white">
+                Manage Ad Preferences
+              </ThemedText>
+            </TouchableOpacity>
+          </>
+        )}
       </ScrollView>
     </ThemedView>
   );
